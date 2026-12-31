@@ -15,15 +15,19 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "qrcode": "^1.5.4",
     "typescript": "~5.9",
     "vite": "^8.4.6"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "demo": "tsc --noEmit && vite build --config demo/vite.config.ts",
+    "demo:check": "node demo/check.mjs"
   }
 }

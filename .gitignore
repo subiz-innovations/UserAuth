@@ -168,3 +168,4 @@ secrets/
 
 # Production settings hold secrets
 deploy/*.env
+dist-demo

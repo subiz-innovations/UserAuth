@@ -3,6 +3,7 @@ import { Badge, Button, Drawer, Popover, Result, Spin } from 'antd';
 import { Component, type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, call, queryClient, useAct, useGet, type Me, type Paged } from './api';
+import { startOver } from './leave';
 import { Home } from './pages/Home';
 import { Profile } from './pages/Profile';
 import { SignIn } from './pages/SignIn';
@@ -103,7 +104,7 @@ function Shell({ me }: { me: Me }) {
     await call('POST', '/auth/logout').catch(() => {});
     queryClient.clear();
     navigate('/login');
-    location.reload();
+    startOver();
   };
   const role = me.isSuperAdmin ? 'Super administrator' : me.isAdmin ? 'Administrator' : 'Staff';
   return (

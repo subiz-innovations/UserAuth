@@ -1,6 +1,7 @@
 import { App } from 'antd';
 import { useState } from 'react';
 import { call, useGet, type Me } from '../api';
+import { openSystem } from '../leave';
 import { Loadable, Nothing, Page } from '../ui';
 
 interface System { id: string; code: string; name: string; icon: string | null }
@@ -13,7 +14,7 @@ export function Home({ me }: { me: Me }) {
   const open = async (a: System) => {
     setOpening(a.id);
     try {
-      location.assign((await call<{ url: string }>('POST', `/apps/${a.id}/launch`)).url);
+      openSystem((await call<{ url: string }>('POST', `/apps/${a.id}/launch`)).url);
     } catch (e) {
       void message.error((e as Error).message, 6);
       setOpening(null);

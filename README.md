@@ -50,6 +50,10 @@ LDAP_SEARCH_BASES=OU=Staff,DC=example,DC=test
 
 Test users such as `maker` and `checker` have the password `Passw0rd!23`. These passwords exist only in the throw-away test directory.
 
+## Try the process without a server
+
+`npm run demo -w web` builds `web/dist-demo/userauth-process-demo.html`: one file with the real portal screens, a pretend server and seven guided processes. Open it with a double click. It uses made-up people and shows how the system works; it is not a test of the real server. `npm run demo:check -w web` walks through every process in a browser.
+
 ## Tests
 
 ```sh

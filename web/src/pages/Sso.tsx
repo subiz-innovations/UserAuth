@@ -2,6 +2,7 @@ import { Alert, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { call } from '../api';
+import { returnToSystem } from '../leave';
 import { Gate } from './SignIn';
 
 /** A system sent its user here to sign in. By now they are, so send them back with a one-time code. */
@@ -12,7 +13,7 @@ export function Sso() {
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    call<{ url: string }>('POST', '/sso', { clientId: q.get('client_id') ?? '', redirectUri: q.get('redirect_uri') ?? '', state: q.get('state') ?? undefined }).then((r) => location.replace(r.url), (e: Error) => setError(e.message));
+    call<{ url: string }>('POST', '/sso', { clientId: q.get('client_id') ?? '', redirectUri: q.get('redirect_uri') ?? '', state: q.get('state') ?? undefined }).then((r) => returnToSystem(r.url), (e: Error) => setError(e.message));
   }, [q]);
   return (
     <Gate>

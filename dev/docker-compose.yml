@@ -1,0 +1,15 @@
+# Dependencies for development and tests: SQL Server, Redis and a throw-away Active Directory.
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "Dev-Passw0rd!" }
+    ports: ["14330:1433"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6390:6379"]
+  ad:
+    build: ./samba-ad
+    hostname: dc1
+    privileged: true
+    ports: ["6361:636"]
+    volumes: ["../certs:/certs"]

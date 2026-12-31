@@ -5,7 +5,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../core/err
 import { Notify } from '../core/notify.js';
 import { Directory } from '../directory/directory.js';
 import type { ChangeRequest, User } from '../generated/prisma/client.js';
-import { Access } from './access.js';
+import { Access, SCOPE_TEXT, type Scope } from './access.js';
 import { Sessions } from './sessions.js';
 
 export interface AdminActor extends Actor {
@@ -144,7 +144,7 @@ export class UserAdmin {
         await this.saveRole(tx, actor, user, g, { reason });
         return { pending: false };
       }
-      const id = await this.request(tx, actor, 'ASSIGN_ROLE', user, { ...g, appId: app.id }, `Give ${user.displayName} the role ${app.code}:${role.code} (${g.scope})`, reason);
+      const id = await this.request(tx, actor, 'ASSIGN_ROLE', user, { ...g, appId: app.id }, `Give ${user.displayName} the role ${role.name} in ${app.name}, for ${SCOPE_TEXT[g.scope as Scope]}`, reason);
       return { pending: true, requestId: id };
     });
   }

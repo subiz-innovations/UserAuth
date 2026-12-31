@@ -47,7 +47,8 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "cli": "node dist/src/cli.js",
-    "test": "rm -rf dist && npm run build && NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest -i"
+    "test": "rm -rf dist && npm run build && NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest -i",
+    "test:e2e": "npm run build && playwright test"
   },
   "jest": {
     "testEnvironment": "node",

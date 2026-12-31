@@ -4,6 +4,7 @@ import { NO_BRANCH } from './branches.js';
 
 export const SCOPES = ['OWN_BRANCH', 'BRANCH_AND_CHILDREN', 'ALL'] as const;
 export type Scope = (typeof SCOPES)[number];
+export const SCOPE_TEXT: Record<Scope, string> = { OWN_BRANCH: 'their own branch', BRANCH_AND_CHILDREN: 'their branch and those below it', ALL: 'all branches' };
 
 export interface ModuleAccess {
   roles: string[];

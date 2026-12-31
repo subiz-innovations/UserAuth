@@ -95,7 +95,7 @@ export class AdminController {
         q.search ? { OR: [{ username: { contains: q.search } }, { displayName: { contains: q.search } }, { email: { contains: q.search } }, { profile: { employeeId: q.search } }] } : {},
         q.filter === 'blocked' ? { status: 'BLOCKED' } : {},
         q.filter === 'ad_disabled' ? { adDisabled: true } : {},
-        q.filter === 'no_branch' ? { authType: 'AD', branches: { some: { validTo: null, branchCode: 'XXX' } } } : {},
+        q.filter === 'no_branch' ? { authType: 'AD', adDisabled: false, branches: { some: { validTo: null, branchCode: 'XXX' } } } : {},
         q.filter === 'admins' ? admins : {},
         q.filter === 'no_mfa' ? { OR: [{ mfa: null }, { mfa: { secretEncrypted: null } }] } : {},
         q.branch ? { branches: { some: { validTo: null, branchCode: q.branch } } } : {},
@@ -223,7 +223,7 @@ export class AdminController {
 
   @Get('branches')
   async listBranches() {
-    const [rows, counts] = await Promise.all([this.db.branch.findMany({ orderBy: { code: 'asc' } }), this.db.userBranch.groupBy({ by: ['branchCode'], where: { validTo: null }, _count: true })]);
+    const [rows, counts] = await Promise.all([this.db.branch.findMany({ orderBy: { code: 'asc' } }), this.db.userBranch.groupBy({ by: ['branchCode'], where: { validTo: null, user: { adDisabled: false, authType: 'AD' } }, _count: true })]);
     const n = new Map(counts.map((c) => [c.branchCode, c._count]));
     return rows.map((b) => ({ ...b, users: n.get(b.code) ?? 0 }));
   }

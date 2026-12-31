@@ -1,2 +1,22 @@
-{ "name": "userauth-monorepo", "private": true, "workspaces": ["server", "web", "client"], "engines": { "node": ">=22.12" },
-  "scripts": { "build": "npm run build -w client && npm run build -w server && npm run build -w web", "test": "npm test -w server" } }
+{
+  "name": "userauth-monorepo",
+  "private": true,
+  "workspaces": [
+    "server",
+    "web",
+    "client",
+    "examples/charge-demo"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "npm run build -w client && npm run build -w server && npm run build -w web",
+    "test": "npm test -w server",
+    "test:e2e": "npm run build && npm run test:e2e -w server"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0"
+  }
+}

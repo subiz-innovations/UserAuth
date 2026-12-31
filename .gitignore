@@ -165,3 +165,6 @@ playwright-report
 test-results
 certs/
 secrets/
+
+# Production settings hold secrets
+deploy/*.env

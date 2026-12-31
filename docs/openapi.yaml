@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: userauth API for systems
+  version: 1.0.0
+  description: |
+    Called by a system's server, never by a browser. See integration.md for how the parts fit together.
+    Every error has the shape of `Error`; decide by `error`, not by `message`.
+servers: [{ url: https://userauth.example.org }]
+security: [{ client: [] }]
+tags:
+  - { name: Sign-in }
+  - { name: Tokens }
+  - { name: User }
+  - { name: Directory data }
+
+paths:
+  /.well-known/jwks.json:
+    get:
+      tags: [Tokens]
+      summary: Public signing keys
+      description: May be cached for five minutes. Fetch it again when a token names an unknown key.
+      security: []
+      responses: { '200': { description: JSON Web Key Set, content: { application/json: { schema: { type: object } } } } }
+
+  /api/v1/auth/exchange:
+    post:
+      tags: [Sign-in]
+      summary: Exchange the one-time code for tokens
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Tokens' }
+        '401': { $ref: '#/components/responses/Error', description: '`invalid_code` or `invalid_client`' }
+        '403': { $ref: '#/components/responses/Error', description: '`no_application_access`' }
+  /api/v1/auth/login:
+    post:
+      tags: [Sign-in]
+      summary: Sign in with username and password
+      description: Only for a system with its own sign-in form. Prefer the redirect to /sso.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [username, password], properties: { username: { type: string }, password: { type: string, format: password } } } } } }
+      responses:
+        '200':
+          description: Signed in, or a code from the authenticator app is needed
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - allOf: [{ type: object, properties: { status: { const: ok } } }, { $ref: '#/components/schemas/Tokens' }]
+                  - type: object
+                    properties: { status: { const: mfa_required }, mfa_required: { const: true }, mfa_token: { type: string }, expires_in: { type: integer, examples: [300] } }
+        '401': { $ref: '#/components/responses/Error', description: '`invalid_credentials` or `invalid_client`' }
+        '403': { $ref: '#/components/responses/Error', description: '`password_change_required`, `mfa_enrollment_required`, `account_blocked` or `no_application_access`' }
+        '429': { $ref: '#/components/responses/Error', description: '`too_many_attempts`' }
+        '503': { $ref: '#/components/responses/Error', description: '`temporarily_unavailable`' }
+  /api/v1/auth/mfa/verify:
+    post:
+      tags: [Sign-in]
+      summary: Finish a sign-in with a code from the authenticator app, or a recovery code
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [mfa_token, code], properties: { mfa_token: { type: string }, code: { type: string, examples: ['123456'] } } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Tokens' }
+        '401': { $ref: '#/components/responses/Error', description: '`invalid_mfa_code` or `flow_expired`' }
+  /api/v1/auth/refresh:
+    post:
+      tags: [Tokens]
+      summary: Get a new pair of tokens
+      description: A refresh token works once. Using it twice ends the chain. Store both new tokens.
+      requestBody: { $ref: '#/components/requestBodies/Refresh' }
+      responses:
+        '200': { $ref: '#/components/responses/Tokens' }
+        '401': { $ref: '#/components/responses/Error', description: '`invalid_grant`: send the user to sign in' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Tokens]
+      summary: Sign the user out of every system
+      requestBody: { $ref: '#/components/requestBodies/Refresh' }
+      responses: { '204': { description: Signed out } }
+  /api/v1/auth/check:
+    post:
+      tags: [Tokens]
+      summary: Live check before an approval
+      description: Looks at the session, the account in Active Directory, the role and the branch as they are now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [access_token], properties: { access_token: { type: string }, permission: { type: string, examples: [charge.fee.approve] }, branch: { type: string, examples: ['101'] } } }
+      responses:
+        '200':
+          description: Go on only if `allowed` is true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [active, allowed, reason]
+                properties:
+                  active: { type: boolean }
+                  allowed: { type: boolean }
+                  reason: { type: [string, 'null'], enum: [session_ended, account_disabled, no_application_access, permission_denied, null] }
+                  sub: { type: string }
+                  home_branch: { type: string }
+                  branches: { type: array, items: { type: string } }
+                  global_roles: { type: array, items: { type: string } }
+                  modules: { $ref: '#/components/schemas/Modules' }
+
+  /api/v1/me:
+    get:
+      tags: [User]
+      summary: Profile of the signed-in user
+      description: Holds only the fields that the administrator allows the system to see.
+      security: [{ user: [] }]
+      responses:
+        '200': { description: Profile, content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/v1/me/permissions:
+    get:
+      tags: [User]
+      summary: Current roles, permissions and branch of the signed-in user
+      security: [{ user: [] }]
+      responses:
+        '200':
+          description: Access as it is now
+          content: { application/json: { schema: { type: object, properties: { home_branch: { type: string }, branches: { type: array, items: { type: string } }, global_roles: { type: array, items: { type: string } }, modules: { $ref: '#/components/schemas/Modules' } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/v1/app:
+    get:
+      tags: [Directory data]
+      summary: The calling system, with its roles and their permissions
+      responses: { '200': { description: System, content: { application/json: { schema: { type: object, properties: { code: { type: string }, name: { type: string }, approval_levels: { type: integer }, roles: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string }, status: { type: string }, permissions: { type: array, items: { type: string } } } } } } } } } } }
+  /api/v1/app/permissions:
+    put:
+      tags: [Directory data]
+      summary: Register the system's permissions
+      description: Adds and describes permissions. It never removes one. Each code starts with the system's code.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [permissions], properties: { permissions: { type: array, maxItems: 500, items: { type: object, required: [code], properties: { code: { type: string, examples: [charge.fee.create] }, description: { type: string } } } } } } } } }
+      responses: { '200': { description: Number of changes, content: { application/json: { schema: { type: object, properties: { changed: { type: integer } } } } } } }
+  /api/v1/users:
+    get:
+      tags: [Directory data]
+      summary: Users who have access to the calling system
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: page, in: query, description: 100 users a page, schema: { type: integer, minimum: 1, default: 1 } }
+      responses: { '200': { description: One page, content: { application/json: { schema: { type: object, properties: { total: { type: integer }, page: { type: integer }, users: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, username: { type: string }, name: { type: string }, active: { type: boolean }, home_branch: { type: string } } } } } } } } } }
+  /api/v1/users/{id}/branches:
+    get:
+      tags: [Directory data]
+      summary: Branch of a user, now and before
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Branches, content: { application/json: { schema: { type: object, properties: { current: { type: string }, history: { type: array, items: { type: object, properties: { branch: { type: string }, valid_from: { type: string, format: date-time }, valid_to: { type: [string, 'null'], format: date-time } } } } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/branches:
+    get:
+      tags: [Directory data]
+      summary: All branches
+      responses: { '200': { description: Branches, content: { application/json: { schema: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string }, parent_code: { type: [string, 'null'] }, status: { enum: [ACTIVE, INACTIVE] } } } } } } } }
+
+components:
+  securitySchemes:
+    client: { type: http, scheme: basic, description: Client ID and client secret of the system }
+    user: { type: http, scheme: bearer, bearerFormat: JWT, description: Access token of the user }
+  requestBodies:
+    Refresh: { required: true, content: { application/json: { schema: { type: object, required: [refresh_token], properties: { refresh_token: { type: string } } } } } }
+  responses:
+    Tokens: { description: Tokens, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+    Error: { description: Refused, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error: { type: object, required: [error, message], properties: { error: { type: string }, message: { type: string } } }
+    Tokens:
+      type: object
+      required: [token_type, access_token, expires_in, refresh_token]
+      properties: { token_type: { const: Bearer }, access_token: { type: string }, expires_in: { type: integer, description: Seconds, examples: [1200] }, refresh_token: { type: string } }
+    Scope: { type: string, enum: [OWN_BRANCH, BRANCH_AND_CHILDREN, ALL] }
+    Modules:
+      type: object
+      description: By code of the system
+      additionalProperties:
+        type: object
+        properties:
+          roles: { type: array, items: { type: string } }
+          permissions: { type: array, items: { type: string } }
+          scope: { type: object, description: Role to scope, additionalProperties: { $ref: '#/components/schemas/Scope' } }
+          permission_scope: { type: object, description: Permission to the widest scope any role gives it. Enforce this one., additionalProperties: { $ref: '#/components/schemas/Scope' } }

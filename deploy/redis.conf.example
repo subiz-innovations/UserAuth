@@ -1,0 +1,12 @@
+# The same on all three servers. On the two replicas also set: replicaof redis1.example.org 6379
+port 6379
+protected-mode yes
+requirepass CHANGE_ME
+masterauth CHANGE_ME
+# Everything in Redis lives for minutes, and nothing may be dropped early: a lost counter is a free password guess.
+maxmemory 256mb
+maxmemory-policy noeviction
+appendonly yes
+# Refuse writes when no replica is in reach, so that a cut-off old primary cannot accept data that will be lost.
+min-replicas-to-write 1
+min-replicas-max-lag 10

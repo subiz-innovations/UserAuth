@@ -1,0 +1,1 @@
+{ "name": "charge-demo", "private": true, "type": "module", "scripts": { "start": "node server.js" }, "dependencies": { "@userauth/client": "1.0.0" } }
